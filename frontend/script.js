@@ -3,10 +3,21 @@
  * Connects to FastAPI backend via /api (Docker Nginx proxy) or http://127.0.0.1:8000/api.
  */
 
-const API_BASE =
-  window.location.port === '8080' || window.location.port === '80' || window.location.port === ''
-    ? '/api'
-    : 'http://127.0.0.1:8000/api';
+// Resolve the backend base URL.
+// - Opened directly from disk (file://) the origin is not http(s); a relative
+//   "/api" would become "file:///api/..." and the browser rejects it with
+//   "URL scheme must be 'http' or 'https' for CORS request". Call the local API.
+// - Served by nginx/Docker on 80/8080 (or behind TLS on 443) -> same-origin proxy.
+// - Local dev on any other port -> call the FastAPI dev server explicitly.
+const API_BASE = (() => {
+  if (window.location.protocol === 'file:') {
+    return 'http://127.0.0.1:8000/api';
+  }
+  if (window.location.port === '8080' || window.location.port === '80' || window.location.port === '') {
+    return '/api';
+  }
+  return 'http://127.0.0.1:8000/api';
+})();
 
 const I18N = {
   en: {

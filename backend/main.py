@@ -22,10 +22,15 @@ app = FastAPI(
     version="1.1.0",
 )
 
+# CORS: the frontend calls the API with plain fetch (no cookies/credentials), so
+# credentials are disabled. With allow_origins=["*"], Starlette only emits a
+# wildcard Access-Control-Allow-Origin when credentials are off; enabling them
+# here would echo any Origin together with Access-Control-Allow-Credentials: true,
+# which is insecure. D9 authentication and rate limiting are unaffected.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_credentials=True,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
