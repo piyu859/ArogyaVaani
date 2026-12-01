@@ -48,7 +48,7 @@ Phase 5: Docker and Deployment
 - [x] Create backend Dockerfile
 - [x] Configure Nginx
 - [x] Configure Docker Compose
-- [ ] Test complete application using Docker (requires Docker Desktop daemon access outside sandbox)
+- [x] Test complete application using Docker (validated locally with Docker Compose: backend health check + all three pathways)
 - [ ] Prepare deployment
 - [ ] Verify public application URL if deployed
 

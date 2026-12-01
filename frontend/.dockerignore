@@ -1,0 +1,24 @@
+# Build context is ./frontend (see docker-compose.yml), so this file is the
+# effective .dockerignore for the frontend image. The repository-root
+# .dockerignore does NOT apply to this subdirectory context.
+
+# Do not bake the Dockerfile into the served web root (nginx.conf must stay
+# copyable because the Dockerfile installs it explicitly).
+Dockerfile
+
+# Secrets — never bake local env files into the image
+.env
+.env.*
+
+# Dependencies / caches
+node_modules/
+__pycache__/
+*.py[cod]
+
+# VCS / editor / OS noise
+.git/
+.gitignore
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

@@ -215,6 +215,12 @@ docker compose up --build
 - Nginx serves the frontend on port `8080` and proxies `/api/*` to `backend:8000` (configured in `frontend/nginx.conf`, with `client_max_body_size 10m` for audio uploads).
 - The backend is also published on `http://localhost:8000`.
 
+**4. Stop and remove the containers when finished:**
+
+```powershell
+docker compose down
+```
+
 ## API Endpoints
 
 Base URL (local): `http://127.0.0.1:8000`. In Docker via Nginx, prefix with `/api` (e.g. `http://localhost:8080/api/...`). Interactive docs at `/docs`.
@@ -290,7 +296,7 @@ This is a **hackathon prototype**. Known, deliberate limitations:
 
 - The **keypad-phone IVR is a simulation** — there is **no live telephone number** or carrier line.
 - Conversation sessions are stored **in memory** (per-process, 2-hour TTL, max 500 sessions) and are **not persisted**; restarting the backend clears them. This is intentionally privacy-conscious for a demo.
-- There is no user account system in this prototype.
+- There is **no authentication and no rate limiting** in this prototype — the API is intended for demonstration and is **not hardened for public production use**. Sessions are addressed only by a client-supplied `session_id` (no ownership/authorization check).
 - The application provides **information and navigation only** — no diagnosis, prescriptions, or hospital-availability claims.
 - Sarvam AI availability, quotas, and pricing are governed by Sarvam's API terms.
 
@@ -302,6 +308,8 @@ This is a **hackathon prototype**. Known, deliberate limitations:
 - A persistent datastore for sessions/analytics (replacing the in-memory store) with consent-aware retention.
 - Support for **additional Indian languages** beyond Kannada and English.
 - Expanded, localised tutorial content and guided eSanjeevani walkthroughs.
+- **Authentication & authorization (D9)** for the API — all endpoints are currently unauthenticated; add API-key/bearer auth and session-ownership checks so a client can access only its own session data.
+- **Rate limiting & retry throttling (D9)** — per-IP/per-key request limits with `429` + `Retry-After`, plus capped exponential backoff/jitter (and circuit breaking) for upstream Sarvam calls to protect quota and availability.
 - Production hardening for public deployment (security, observability, and abuse controls).
 
 ## Contributing

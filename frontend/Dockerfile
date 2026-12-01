@@ -1,7 +1,9 @@
 FROM nginx:alpine
 
 COPY nginx.conf /etc/nginx/conf.d/default.conf
-COPY . /usr/share/nginx/html
+# Copy only the static assets — never bake Dockerfile/.dockerignore/nginx.conf
+# into the public web root.
+COPY index.html style.css script.js /usr/share/nginx/html/
 
 EXPOSE 80
 
