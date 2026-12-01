@@ -2,6 +2,7 @@
 
 from io import BytesIO
 from pathlib import Path
+from types import SimpleNamespace
 import sys
 
 from fastapi import HTTPException, UploadFile
@@ -34,6 +35,7 @@ from main import (  # noqa: E402
     voice_tts,
 )
 from safety_engine import check_urgency  # noqa: E402
+import sarvam_service  # noqa: E402
 
 
 def _run_coro_sync(coro):
@@ -188,8 +190,15 @@ def test_sarvam_fallback_when_no_key(monkeypatch):
         filename = "sample.webm"
         content_type = "audio/webm"
 
-        async def read(self):
-            return b"dummy-audio"
+        def __init__(self):
+            self._buffer = b"dummy-audio"
+
+        async def read(self, size=-1):
+            if size is None or size < 0:
+                data, self._buffer = self._buffer, b""
+                return data
+            chunk, self._buffer = self._buffer[:size], self._buffer[size:]
+            return chunk
 
     stt = _run_coro_sync(voice_stt(audio=DummyUpload(), language="kn"))
     assert stt["configured"] is False
@@ -243,3 +252,139 @@ def test_ivr_hash_ends_call():
     assert ended["state"] == "ended"
     assert ended["action"] == "call_ended"
     assert "112" in ended["spoken_prompt"]
+
+
+# --- Sarvam integration: offline request/response mapping ---
+# These tests monkeypatch the SDK client. They prove our request shape and
+# response/error parsing without a real API key or any live network call.
+
+class _FakeSTTResponse:
+    def __init__(self, transcript, language_code="kn-IN", request_id="req-stt"):
+        self.transcript = transcript
+        self.language_code = language_code
+        self.request_id = request_id
+
+
+class _FakeTTSResponse:
+    def __init__(self, audios, request_id="req-tts"):
+        self.audios = audios
+        self.request_id = request_id
+
+
+class _FakeSDKClient:
+    def __init__(self, *, stt=None, tts=None, exc=None):
+        self._stt = stt
+        self._tts = tts
+        self._exc = exc
+        self.captured = {}
+        self.speech_to_text = SimpleNamespace(transcribe=self._transcribe)
+        self.text_to_speech = SimpleNamespace(convert=self._convert)
+
+    async def _transcribe(self, **kwargs):
+        self.captured["stt"] = kwargs
+        if self._exc is not None:
+            raise self._exc
+        return self._stt
+
+    async def _convert(self, **kwargs):
+        self.captured["tts"] = kwargs
+        if self._exc is not None:
+            raise self._exc
+        return self._tts
+
+
+def _patch_sdk_client(monkeypatch, fake):
+    monkeypatch.setattr(sarvam_service, "_get_client", lambda api_key: fake)
+
+
+def test_sarvam_stt_request_and_response_mapping(monkeypatch):
+    monkeypatch.setenv("SARVAM_API_KEY", "test-key")
+    monkeypatch.delenv("SARVAM_STT_MODEL", raising=False)
+    fake = _FakeSDKClient(stt=_FakeSTTResponse("ಜ್ವರ ಇದೆ", "kn-IN"))
+    _patch_sdk_client(monkeypatch, fake)
+
+    result = _run_coro_sync(sarvam_service.transcribe_audio(b"audio", language="kn"))
+    assert result["success"] is True
+    assert result["provider"] == "sarvam_ai"
+    assert result["transcript"] == "ಜ್ವರ ಇದೆ"
+    kwargs = fake.captured["stt"]
+    assert kwargs["model"] == "saaras:v4"
+    assert kwargs["mode"] == "transcribe"
+    assert kwargs["language_code"] == "kn-IN"
+    assert kwargs["file"][0] == "recording.webm"
+
+
+def test_sarvam_tts_request_and_response_mapping(monkeypatch):
+    monkeypatch.setenv("SARVAM_API_KEY", "test-key")
+    monkeypatch.delenv("SARVAM_TTS_MODEL", raising=False)
+    fake = _FakeSDKClient(tts=_FakeTTSResponse(["QUJD"]))
+    _patch_sdk_client(monkeypatch, fake)
+
+    result = _run_coro_sync(sarvam_service.synthesize_speech("ನಮಸ್ಕಾರ", language="kn"))
+    assert result["success"] is True
+    assert result["audio_base64"] == "QUJD"
+    assert result["mime_type"] == "audio/wav"
+    kwargs = fake.captured["tts"]
+    assert kwargs["language_code"] == "kn-IN"
+    assert kwargs["model"] == "bulbul:v4-flash"
+    assert kwargs["speaker"] == "chaitra_kn_conversation"
+
+
+def test_sarvam_stt_error_surfaces_message(monkeypatch):
+    from sarvamai.core.api_error import ApiError
+
+    monkeypatch.setenv("SARVAM_API_KEY", "test-key")
+    err = ApiError(
+        status_code=400,
+        body={"error": {"code": "invalid_request_error", "message": "bad audio"}},
+    )
+    fake = _FakeSDKClient(exc=err)
+    _patch_sdk_client(monkeypatch, fake)
+
+    result = _run_coro_sync(sarvam_service.transcribe_audio(b"x", language="en"))
+    assert result["success"] is False
+    assert "bad audio" in result["error"]
+
+
+def test_sarvam_error_redacts_api_key(monkeypatch):
+    monkeypatch.setenv("SARVAM_API_KEY", "secret-key-123")
+    fake = _FakeSDKClient(exc=RuntimeError("failed with key secret-key-123"))
+    _patch_sdk_client(monkeypatch, fake)
+
+    result = _run_coro_sync(sarvam_service.transcribe_audio(b"x", language="en"))
+    assert result["success"] is False
+    assert "secret-key-123" not in result["error"]
+    assert "[redacted]" in result["error"]
+
+
+def test_sarvam_tts_unexpected_error_does_not_crash(monkeypatch):
+    monkeypatch.setenv("SARVAM_API_KEY", "test-key")
+    fake = _FakeSDKClient(exc=RuntimeError("boom"))
+    _patch_sdk_client(monkeypatch, fake)
+
+    result = _run_coro_sync(sarvam_service.synthesize_speech("hi", language="en"))
+    assert result["success"] is False
+    assert result["audio_base64"] is None
+    assert "boom" in result["error"]
+
+
+def test_voice_stt_rejects_oversized_upload_without_full_read():
+    class OversizedUpload:
+        filename = "big.webm"
+        content_type = "audio/webm"
+
+        def __init__(self):
+            self.bytes_read = 0
+
+        async def read(self, size=-1):
+            # Emit 1 MB chunks forever; the endpoint must stop past the 10 MB cap.
+            chunk = b"x" * (1024 * 1024)
+            self.bytes_read += len(chunk)
+            return chunk
+
+    upload = OversizedUpload()
+    with pytest.raises(HTTPException) as exc_info:
+        _run_coro_sync(voice_stt(audio=upload, language="en"))
+    assert exc_info.value.status_code == 413
+    # Rejected early: at most one 1 MB chunk beyond the 10 MB limit was read.
+    assert upload.bytes_read <= 12 * 1024 * 1024

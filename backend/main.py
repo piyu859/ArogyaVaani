@@ -180,9 +180,19 @@ async def voice_stt(
     audio: UploadFile = File(...),
     language: str = Form(default="kn"),
 ):
-    audio_bytes = await audio.read()
-    if len(audio_bytes) > MAX_AUDIO_BYTES:
-        raise HTTPException(status_code=413, detail="Audio file too large (max 10 MB).")
+    # Read in bounded chunks so an oversized upload is rejected before the whole
+    # body is buffered in memory (D10). Reads at most one chunk past the limit.
+    chunks = []
+    total = 0
+    while True:
+        chunk = await audio.read(1024 * 1024)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > MAX_AUDIO_BYTES:
+            raise HTTPException(status_code=413, detail="Audio file too large (max 10 MB).")
+        chunks.append(chunk)
+    audio_bytes = b"".join(chunks)
 
     result = await transcribe_audio(
         audio_bytes=audio_bytes,
