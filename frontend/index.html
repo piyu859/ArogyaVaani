@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ArogyaVaani — Your Voice. Your Language. Your Health.</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Kannada:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Top Urgent Emergency Strip -->
+  <div class="emergency-top-bar" role="region" aria-label="Emergency notice">
+    <div class="container emergency-top-inner">
+      <div class="emergency-top-text">
+        <span class="pulse-dot" aria-hidden="true"></span>
+        <span data-i18n="top_emergency_text">
+          Emergency signs (chest pain, trouble breathing, unconsciousness, stroke, heavy bleeding, seizures)? Do not wait.
+        </span>
+      </div>
+      <div class="emergency-top-actions">
+        <a href="tel:112" class="btn-emergency-call" data-i18n="call_112_now">Call 112 Now</a>
+        <button type="button" class="btn-emergency-jump" id="jumpToEmergencyBtn" data-i18n="emergency_guide_btn">
+          Emergency Pathway
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 40 40" width="38" height="38" fill="none">
+            <rect width="40" height="40" rx="12" fill="url(#avGrad)"/>
+            <path d="M20 9v22M9 20h22" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round"/>
+            <circle cx="20" cy="20" r="14" stroke="rgba(255,255,255,0.4)" stroke-width="1.5"/>
+            <defs>
+              <linearGradient id="avGrad" x1="0" y1="0" x2="40" y2="40">
+                <stop offset="0%" stop-color="#0d7a6c"/>
+                <stop offset="100%" stop-color="#0b5563"/>
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title" data-i18n="brand_name">ArogyaVaani</h1>
+          <p class="brand-tagline" data-i18n="tagline">Your Voice. Your Language. Your Health.</p>
+        </div>
+      </div>
+
+      <div class="header-controls">
+        <div class="status-pills">
+          <span class="pill pill-safe" data-i18n="not_ai_doctor_badge">Assistance Only • Not an AI Doctor</span>
+          <span class="pill pill-voice" id="voiceStatusPill">Checking voice service...</span>
+        </div>
+
+        <div class="lang-switcher" role="group" aria-label="Language selection">
+          <button type="button" class="lang-btn active" id="langEnBtn" data-lang="en">English</button>
+          <button type="button" class="lang-btn" id="langKnBtn" data-lang="kn">ಕನ್ನಡ</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <!-- Hero / Pathway Selector -->
+    <section class="hero-card" aria-labelledby="heroHeading">
+      <div class="hero-copy">
+        <h2 id="heroHeading" data-i18n="hero_heading">
+          Voice-first healthcare navigation in your language
+        </h2>
+        <p class="hero-sub" data-i18n="hero_sub">
+          Designed for rural communities, elderly citizens, and first-time digital users. Speak your health concern to organize symptoms, connect to public healthcare, or get immediate emergency guidance.
+        </p>
+      </div>
+
+      <div class="pathway-cards" role="tablist" aria-label="Healthcare pathways">
+        <button type="button" class="pathway-tab active" role="tab" aria-selected="true" data-pathway="smartphone" id="tabSmartphone">
+          <span class="pathway-badge badge-teal" data-i18n="pathway_1_badge">Pathway 1</span>
+          <strong data-i18n="pathway_1_title">Smartphone Users</strong>
+          <span class="pathway-desc" data-i18n="pathway_1_desc">Voice assistant, symptom summary, eSanjeevani &amp; tutorials</span>
+        </button>
+
+        <button type="button" class="pathway-tab" role="tab" aria-selected="false" data-pathway="keypad" id="tabKeypad">
+          <span class="pathway-badge badge-amber" data-i18n="pathway_2_badge">Pathway 2 • Simulated</span>
+          <strong data-i18n="pathway_2_title">Keypad Phone Helpline</strong>
+          <span class="pathway-desc" data-i18n="pathway_2_desc">Simulated voice IVR directing to PHC &amp; ASHA workers</span>
+        </button>
+
+        <button type="button" class="pathway-tab pathway-tab-emergency" role="tab" aria-selected="false" data-pathway="emergency" id="tabEmergency">
+          <span class="pathway-badge badge-red" data-i18n="pathway_3_badge">Pathway 3 • Urgent</span>
+          <strong data-i18n="pathway_3_title">Emergency (Call 112)</strong>
+          <span class="pathway-desc" data-i18n="pathway_3_desc">Deterministic red-flag detection &amp; immediate 112 guidance</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Active Emergency Override Alert (shown whenever deterministic rules trigger) -->
+    <section class="emergency-alert-panel hidden" id="emergencyAlertPanel" role="alert" aria-live="assertive">
+      <div class="emergency-alert-header">
+        <div>
+          <span class="emergency-chip" data-i18n="emergency_detected_chip">EMERGENCY WARNING SIGNS DETECTED</span>
+          <h2 data-i18n="emergency_alert_heading">Stop Routine Assistant — Seek Immediate Medical Care</h2>
+        </div>
+        <a href="tel:112" class="btn-112-large" data-i18n="call_112_large">CALL 112 (INDIA)</a>
+      </div>
+      <p class="emergency-alert-message" id="emergencyAlertMessage"></p>
+      <div class="emergency-matched-rules" id="emergencyMatchedRules"></div>
+      <div class="emergency-alert-footer">
+        <span data-i18n="emergency_no_delay_note">ArogyaVaani never delays emergency care for AI processing.</span>
+        <button type="button" class="btn-secondary-outline" id="resetFromEmergencyBtn" data-i18n="start_new_inquiry">
+          Start New Non-Emergency Inquiry
+        </button>
+      </div>
+    </section>
+
+    <!-- PATHWAY 1: SMARTPHONE USERS -->
+    <section class="pathway-panel active" id="panelSmartphone" role="tabpanel" aria-labelledby="tabSmartphone">
+      <div class="smartphone-grid">
+        <!-- Left Column: Voice Assistant + Conversation -->
+        <div class="card voice-assistant-card">
+          <div class="card-header-row">
+            <div>
+              <h3 data-i18n="assistant_title">Voice &amp; Symptom Assistant</h3>
+              <p class="muted-text" data-i18n="assistant_subtitle">
+                Tap the microphone to speak in Kannada or English, or type below.
+              </p>
+            </div>
+            <div class="audio-controls">
+              <button type="button" class="btn-icon-text" id="toggleAutoSpeakBtn" aria-pressed="true">
+                <span aria-hidden="true">🔊</span>
+                <span data-i18n="auto_speak_on">Spoken Replies: ON</span>
+              </button>
+              <button type="button" class="btn-icon-text" id="resetConversationBtn">
+                <span aria-hidden="true">↻</span>
+                <span data-i18n="reset_btn">New Chat</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Progress Stepper -->
+          <div class="intake-stepper" id="intakeStepper" aria-label="Symptom intake progress">
+            <div class="step-pill active" data-step="chief_complaint" data-i18n="step_1">1. Main Symptom</div>
+            <div class="step-pill" data-step="duration" data-i18n="step_2">2. Duration</div>
+            <div class="step-pill" data-step="severity" data-i18n="step_3">3. Severity</div>
+            <div class="step-pill" data-step="context" data-i18n="step_4">4. Other Details</div>
+            <div class="step-pill" data-step="completed" data-i18n="step_5">5. Summary</div>
+          </div>
+
+          <!-- Large Microphone Interaction Area -->
+          <div class="mic-stage">
+            <button type="button" class="mic-button" id="mainMicBtn" aria-label="Tap to speak">
+              <span class="mic-ring" aria-hidden="true"></span>
+              <svg class="mic-icon" viewBox="0 0 24 24" width="42" height="42" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+                <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                <line x1="12" y1="19" x2="12" y2="22"/>
+              </svg>
+            </button>
+            <div class="mic-caption">
+              <strong id="micStateLabel" data-i18n="mic_ready">Tap Microphone to Speak</strong>
+              <span id="micHelperText" data-i18n="mic_helper">Speak clearly in Kannada or English</span>
+            </div>
+          </div>
+
+          <!-- Error / Info Feedback Banner -->
+          <div class="inline-feedback hidden" id="voiceFeedbackBanner" role="status"></div>
+
+          <!-- Conversation History -->
+          <div class="conversation-box" id="conversationBox" aria-live="polite"></div>
+
+          <!-- Quick Demo Prompts -->
+          <div class="quick-prompts">
+            <span class="quick-label" data-i18n="quick_examples_label">Try an example:</span>
+            <div class="chip-row" id="quickPromptChips"></div>
+          </div>
+
+          <!-- Text Input — always available, no API key required -->
+          <form class="text-fallback-form" id="chatForm">
+            <label for="chatInput" class="sr-only" data-i18n="type_symptom_label">Type your symptom or answer</label>
+            <input
+              type="text"
+              id="chatInput"
+              class="chat-input"
+              data-i18n-placeholder="chat_placeholder"
+              placeholder="Or type your symptoms here (e.g. fever for 2 days)..."
+              autocomplete="off"
+            >
+            <button type="submit" class="btn-primary" id="sendMsgBtn" data-i18n="send_btn">Send</button>
+          </form>
+        </div>
+
+        <!-- Right Column: Clinician Summary + eSanjeevani -->
+        <div class="side-column">
+          <!-- Patient Symptom Summary Card -->
+          <article class="card summary-card" aria-labelledby="summaryTitle">
+            <div class="card-header-row">
+              <div>
+                <h3 id="summaryTitle" data-i18n="summary_title">Patient Symptom Summary</h3>
+                <p class="muted-text" data-i18n="summary_subtitle">For doctors, PHC staff &amp; ASHA workers</p>
+              </div>
+              <span class="urgency-badge badge-neutral" id="summaryUrgencyBadge" data-i18n="urgency_pending">In Progress</span>
+            </div>
+
+            <dl class="summary-list" id="summaryFields">
+              <div class="summary-item">
+                <dt data-i18n="sum_chief">Main Symptom</dt>
+                <dd id="sumChief">—</dd>
+              </div>
+              <div class="summary-item">
+                <dt data-i18n="sum_duration">Duration</dt>
+                <dd id="sumDuration">—</dd>
+              </div>
+              <div class="summary-item">
+                <dt data-i18n="sum_severity">Severity &amp; Impact</dt>
+                <dd id="sumSeverity">—</dd>
+              </div>
+              <div class="summary-item">
+                <dt data-i18n="sum_context">Additional Context</dt>
+                <dd id="sumContext">—</dd>
+              </div>
+              <div class="summary-item">
+                <dt data-i18n="sum_pathway">Recommended Next Step</dt>
+                <dd id="sumPathway" data-i18n="sum_pathway_default">Complete questions or consult a healthcare professional.</dd>
+              </div>
+            </dl>
+
+            <p class="summary-disclaimer" data-i18n="summary_disclaimer">
+              General assistance summary only — not a medical diagnosis or prescription.
+            </p>
+
+            <div class="summary-actions">
+              <button type="button" class="btn-secondary" id="copySummaryBtn" data-i18n="copy_summary_btn">Copy Summary</button>
+              <button type="button" class="btn-secondary" id="printSummaryBtn" data-i18n="print_summary_btn">Print</button>
+            </div>
+          </article>
+
+          <!-- Official eSanjeevani Card -->
+          <article class="card esanjeevani-card" aria-labelledby="esanjeevaniTitle">
+            <div class="esanjeevani-top">
+              <span class="official-badge" data-i18n="official_gov_badge">Official Government Telemedicine</span>
+              <h3 id="esanjeevaniTitle" data-i18n="esanjeevani_title">Connect to eSanjeevani</h3>
+            </div>
+            <p data-i18n="esanjeevani_desc">
+              Use the official Ministry of Health &amp; Family Welfare portal for free doctor teleconsultation from your smartphone.
+            </p>
+            <div class="privacy-box">
+              <strong data-i18n="privacy_title">Your Privacy &amp; Safety:</strong>
+              <span data-i18n="privacy_body">
+                ArogyaVaani NEVER collects eSanjeevani OTPs, passwords, or Aadhaar details. You log in directly on the official portal.
+              </span>
+            </div>
+            <a
+              href="https://esanjeevani.mohfw.gov.in/"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn-official-link"
+              data-i18n="open_esanjeevani_btn"
+            >
+              Open Official eSanjeevani Portal ↗
+            </a>
+          </article>
+        </div>
+      </div>
+
+      <!-- Regional Language Tutorials Section -->
+      <section class="card tutorials-section" aria-labelledby="tutorialsHeading">
+        <div class="card-header-row">
+          <div>
+            <span class="section-tag" data-i18n="tutorials_tag">Interactive Regional-Language Guides</span>
+            <h3 id="tutorialsHeading" data-i18n="tutorials_title">Step-by-Step Healthcare Tutorials (Kannada &amp; English)</h3>
+            <p class="muted-text" data-i18n="tutorials_subtitle">
+              Tap "Listen" on any guide to hear spoken instructions in your selected language.
+            </p>
+          </div>
+        </div>
+
+        <div class="tutorials-grid" id="tutorialsGrid"></div>
+      </section>
+    </section>
+
+    <!-- PATHWAY 2: KEYPAD PHONE USERS (SIMULATED IVR) -->
+    <section class="pathway-panel" id="panelKeypad" role="tabpanel" aria-labelledby="tabKeypad">
+      <div class="simulated-banner" role="note">
+        <span class="sim-badge" data-i18n="sim_badge">SIMULATED DEMONSTRATION</span>
+        <span data-i18n="sim_notice">
+          No live phone number or telecom line is connected in this prototype. This simulator demonstrates how basic keypad phone users interact via voice IVR.
+        </span>
+      </div>
+
+      <div class="ivr-grid">
+        <!-- Feature Phone Simulator -->
+        <div class="card phone-shell">
+          <div class="phone-speaker-grill" aria-hidden="true"></div>
+          <div class="phone-screen">
+            <div class="phone-status-bar">
+              <span id="ivrCallBadge" data-i18n="ivr_sim_label">SIMULATED CALL</span>
+              <span id="ivrStateLabel">language_select</span>
+            </div>
+            <div class="phone-prompt-area" id="ivrScreenText" aria-live="polite">
+              Press "Start / Restart Call" or any keypad button to begin the IVR demonstration.
+            </div>
+            <div class="phone-screen-actions">
+              <button type="button" class="btn-small-light" id="ivrPlayPromptBtn" data-i18n="ivr_listen_btn">🔊 Hear Prompt</button>
+              <button type="button" class="btn-small-light" id="ivrResetBtn" data-i18n="ivr_restart_btn">↻ Restart Call</button>
+            </div>
+          </div>
+
+          <!-- Simulated Caller Voice Input -->
+          <div class="ivr-voice-sim">
+            <label for="ivrSpeechInput" class="ivr-voice-label" data-i18n="ivr_caller_speech_label">
+              Simulate Caller Voice Response (when prompted to speak):
+            </label>
+            <div class="ivr-voice-row">
+              <button type="button" class="btn-ivr-mic" id="ivrMicBtn" title="Speak into simulated helpline">
+                🎙️ <span data-i18n="ivr_speak_btn">Speak</span>
+              </button>
+              <input
+                type="text"
+                id="ivrSpeechInput"
+                class="ivr-input"
+                data-i18n-placeholder="ivr_speech_placeholder"
+                placeholder="e.g. Fever for 2 days / ಜ್ವರ"
+              >
+              <button type="button" class="btn-primary" id="ivrSendSpeechBtn" data-i18n="ivr_send_speech">Reply</button>
+            </div>
+          </div>
+
+          <!-- Tactile Keypad -->
+          <div class="keypad-grid" role="group" aria-label="Telephone keypad">
+            <button type="button" class="dtmf-btn" data-digit="1"><strong>1</strong><small>ಕನ್ನಡ / Speak</small></button>
+            <button type="button" class="dtmf-btn" data-digit="2"><strong>2</strong><small>English / PHC</small></button>
+            <button type="button" class="dtmf-btn" data-digit="3"><strong>3</strong><small>DEF</small></button>
+            <button type="button" class="dtmf-btn" data-digit="4"><strong>4</strong><small>GHI</small></button>
+            <button type="button" class="dtmf-btn" data-digit="5"><strong>5</strong><small>JKL</small></button>
+            <button type="button" class="dtmf-btn" data-digit="6"><strong>6</strong><small>MNO</small></button>
+            <button type="button" class="dtmf-btn" data-digit="7"><strong>7</strong><small>PQRS</small></button>
+            <button type="button" class="dtmf-btn" data-digit="8"><strong>8</strong><small>TUV</small></button>
+            <button type="button" class="dtmf-btn dtmf-emergency" data-digit="9"><strong>9</strong><small>112 SOS</small></button>
+            <button type="button" class="dtmf-btn" data-digit="*"><strong>*</strong><small>Reset</small></button>
+            <button type="button" class="dtmf-btn" data-digit="0"><strong>0</strong><small>Menu</small></button>
+            <button type="button" class="dtmf-btn" data-digit="#"><strong>#</strong><small>End</small></button>
+          </div>
+        </div>
+
+        <!-- Keypad Offline Guidance & Call Log -->
+        <div class="side-column">
+          <article class="card">
+            <h3 data-i18n="keypad_guidance_title">How Keypad Phone Users Get Care</h3>
+            <p data-i18n="keypad_guidance_intro">
+              Basic keypad phones cannot open websites or watch online videos. Therefore, the IVR helpline provides spoken-only navigation to offline human support:
+            </p>
+            <ul class="guidance-list">
+              <li>
+                <strong data-i18n="kp_point_1_title">Primary Health Centres (PHC) &amp; Ayushman Arogya Mandirs:</strong>
+                <span data-i18n="kp_point_1_body">Visit your nearest government health centre for in-person checkups or assisted teleconsultation.</span>
+              </li>
+              <li>
+                <strong data-i18n="kp_point_2_title">ASHA &amp; Community Health Workers:</strong>
+                <span data-i18n="kp_point_2_body">Local ASHA workers can use their tablet/smartphone to connect keypad phone users to eSanjeevani doctors.</span>
+              </li>
+              <li>
+                <strong data-i18n="kp_point_3_title">Immediate Emergency Escalation (112):</strong>
+                <span data-i18n="kp_point_3_body">Pressing 9 or speaking red-flag symptoms immediately instructs the caller to hang up and dial 112.</span>
+              </li>
+            </ul>
+          </article>
+
+          <article class="card">
+            <h3 data-i18n="ivr_transcript_title">Simulated IVR Call Transcript</h3>
+            <div class="ivr-log-box" id="ivrLogBox">
+              <p class="muted-text" data-i18n="ivr_log_empty">Call log will appear here as you press keys or speak.</p>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- PATHWAY 3: EMERGENCY USERS -->
+    <section class="pathway-panel" id="panelEmergency" role="tabpanel" aria-labelledby="tabEmergency">
+      <div class="emergency-hero-card">
+        <div>
+          <span class="emergency-chip" data-i18n="em_pathway_tag">PATHWAY 3 • ZERO AI DELAY</span>
+          <h2 data-i18n="em_pathway_heading">Immediate Emergency Guidance — Call 112</h2>
+          <p data-i18n="em_pathway_sub">
+            ArogyaVaani uses deterministic, clinician-reviewable safety rules (not an LLM) to detect life-threatening warning signs immediately. When an emergency is suspected, all routine intake stops.
+          </p>
+        </div>
+        <a href="tel:112" class="btn-112-large" data-i18n="call_112_large">CALL 112 (INDIA)</a>
+      </div>
+
+      <div class="emergency-grid">
+        <article class="card">
+          <h3 data-i18n="em_signs_title">Recognized Emergency Warning Signs</h3>
+          <p class="muted-text" data-i18n="em_signs_sub">
+            If you or someone near you has any of these symptoms, seek emergency hospital care or call 112 right now:
+          </p>
+          <div class="red-flags-grid" id="redFlagsGrid"></div>
+        </article>
+
+        <article class="card">
+          <h3 data-i18n="em_tester_title">Deterministic Safety Rule Check (Demo)</h3>
+          <p class="muted-text" data-i18n="em_tester_sub">
+            Test how the deterministic backend safety engine evaluates English or Kannada inputs without waiting for an AI model:
+          </p>
+          <form id="safetyTestForm" class="safety-test-form">
+            <label for="safetyTestInput" class="sr-only" data-i18n="em_test_label">Enter symptom to check safety rules</label>
+            <input
+              type="text"
+              id="safetyTestInput"
+              class="chat-input"
+              data-i18n-placeholder="em_test_placeholder"
+              placeholder="e.g. chest pain / ಉಸಿರಾಡಲು ಕಷ್ಟ / mild fever"
+            >
+            <button type="submit" class="btn-danger" data-i18n="em_check_btn">Check Safety Rule</button>
+          </form>
+
+          <div class="chip-row" id="emergencyDemoChips"></div>
+
+          <div class="safety-result-box hidden" id="safetyTestResult"></div>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p data-i18n="footer_disclaimer">
+        ArogyaVaani is an informational &amp; navigation prototype for the India Runs on Voice Hackathon. It does not diagnose diseases, prescribe medicines, or replace qualified doctors. Clinical rules require review by medical professionals before real-world deployment.
+      </p>
+      <p class="footer-links">
+        <a href="https://esanjeevani.mohfw.gov.in/" target="_blank" rel="noopener noreferrer">eSanjeevani Official Portal</a>
+        <span>•</span>
+        <span data-i18n="footer_emergency">India Emergency Helpline: <strong>112</strong></span>
+      </p>
+    </div>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>
