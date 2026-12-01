@@ -335,6 +335,7 @@ const state = {
   currentAudio: null,
   summary: null,
   emergencyHalted: false,
+  recordLimitTimer: null,
 };
 
 const el = (id) => document.getElementById(id);
@@ -805,6 +806,9 @@ function handleMicClick(targetChannel) {
   startVoiceCapture(targetChannel);
 }
 
+// Sarvam REST STT targets clips under ~30s; cap recording to stay within limits.
+const MAX_RECORD_MS = 25000;
+
 async function startVoiceCapture(targetChannel) {
   hideFeedback();
 
@@ -823,6 +827,10 @@ async function startVoiceCapture(targetChannel) {
       };
 
       recorder.onstop = async () => {
+        if (state.recordLimitTimer) {
+          clearTimeout(state.recordLimitTimer);
+          state.recordLimitTimer = null;
+        }
         stream.getTracks().forEach((t) => t.stop());
         state.isRecording = false;
         setMicUI('processing');
@@ -832,6 +840,18 @@ async function startVoiceCapture(targetChannel) {
       };
 
       recorder.start();
+      // Respect Sarvam REST STT duration limits (endpoint targets clips under ~30s).
+      state.recordLimitTimer = setTimeout(() => {
+        if (state.mediaRecorder && state.mediaRecorder.state === 'recording') {
+          showFeedback(
+            state.language === 'kn'
+              ? 'ಧ್ವನಿ ಮಿತಿ (25 ಸೆಕೆಂಡ್) ತಲುಪಿದೆ. ಸಂಸ್ಕರಿಸಲಾಗುತ್ತಿದೆ...'
+              : 'Recording limit reached (25s). Processing your speech...',
+            false
+          );
+          state.mediaRecorder.stop();
+        }
+      }, MAX_RECORD_MS);
       return;
     } catch {
       // Fall through to browser speech or show permission guidance
@@ -901,6 +921,10 @@ async function startVoiceCapture(targetChannel) {
 }
 
 function stopVoiceCapture() {
+  if (state.recordLimitTimer) {
+    clearTimeout(state.recordLimitTimer);
+    state.recordLimitTimer = null;
+  }
   if (state.mediaRecorder && state.mediaRecorder.state !== 'inactive') {
     state.mediaRecorder.stop();
   }
