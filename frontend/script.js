@@ -1,23 +1,30 @@
 /* ArogyaVaani Frontend Application
  * Multilingual (Kannada & English) voice-first healthcare navigation assistant.
- * Connects to FastAPI backend via /api (Docker Nginx proxy) or http://127.0.0.1:8000/api.
+ * Connects to the local FastAPI backend when served locally, Docker nginx's
+ * same-origin /api proxy on :8080, or the deployed backend on Vercel.
  */
 
-// Resolve the backend base URL.
-// - Opened directly from disk (file://) the origin is not http(s); a relative
-//   "/api" would become "file:///api/..." and the browser rejects it with
-//   "URL scheme must be 'http' or 'https' for CORS request". Call the local API.
-// - Served by nginx/Docker on 80/8080 (or behind TLS on 443) -> same-origin proxy.
-// - Local dev on any other port -> call the FastAPI dev server explicitly.
-const API_BASE = (() => {
-  if (window.location.protocol === 'file:') {
-    return 'http://127.0.0.1:8000/api';
-  }
-  if (window.location.port === '8080' || window.location.port === '80' || window.location.port === '') {
-    return '/api';
-  }
-  return 'http://127.0.0.1:8000/api';
-})();
+// Backend API base URL.
+// - Deployed frontend (Vercel): the FastAPI service deployed on Vercel.
+// - Docker/Nginx (:8080 or :80): same-origin `/api`, proxied to backend:8000.
+// - Local dev (localhost/127.0.0.1 other ports, or file://): the local FastAPI
+//   server on :8000 so voice STT/TTS work end-to-end.
+const VERCEL_BACKEND_URL = 'https://arogya-vaani-azure.vercel.app';
+const LOCAL_BACKEND_URL = 'http://127.0.0.1:8000';
+const IS_VERCEL_HOST = /(^|\.)vercel\.app$/i.test(window.location.hostname);
+const IS_DOCKER_NGINX =
+  !IS_VERCEL_HOST && ['80', '8080'].includes(window.location.port);
+const IS_LOCAL_HOST =
+  window.location.protocol === 'file:' ||
+  ['localhost', '127.0.0.1', '::1', '[::1]'].includes(window.location.hostname);
+const BACKEND_BASE_URL = IS_VERCEL_HOST
+  ? VERCEL_BACKEND_URL
+  : IS_DOCKER_NGINX
+  ? window.location.origin
+  : IS_LOCAL_HOST
+  ? LOCAL_BACKEND_URL
+  : VERCEL_BACKEND_URL;
+const API_BASE = `${BACKEND_BASE_URL}/api`;
 
 const I18N = {
   en: {

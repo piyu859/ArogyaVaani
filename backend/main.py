@@ -23,13 +23,19 @@ app = FastAPI(
 )
 
 # CORS: the frontend calls the API with plain fetch (no cookies/credentials), so
-# credentials are disabled. With allow_origins=["*"], Starlette only emits a
-# wildcard Access-Control-Allow-Origin when credentials are off; enabling them
-# here would echo any Origin together with Access-Control-Allow-Credentials: true,
-# which is insecure. D9 authentication and rate limiting are unaffected.
+# credentials are disabled. Allow the deployed Vercel frontend explicitly, plus
+# local development origins (Docker nginx on :8080 and the static dev server on
+# :5500). Keep this an explicit allow-list rather than "*".
+ALLOWED_ORIGINS = [
+    "https://arogyavaani-frontend-zeta.vercel.app",
+    "http://localhost:5500",
+    "http://127.0.0.1:5500",
+    "http://localhost:8080",
+    "http://127.0.0.1:8080",
+]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=ALLOWED_ORIGINS,
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],

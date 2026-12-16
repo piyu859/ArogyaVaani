@@ -52,6 +52,16 @@ def normalize_sarvam_language(language: str | None) -> str:
     return LANGUAGE_MAP.get(language.strip().lower(), "kn-IN" if "kn" in language.lower() else "en-IN")
 
 
+def normalize_audio_content_type(content_type: str | None) -> str:
+    """Return the bare MIME type Sarvam accepts (drop codec parameters).
+
+    Browsers' MediaRecorder sends e.g. ``audio/webm;codecs=opus``, which Sarvam
+    rejects with ``Invalid file type``; its API allows the base ``audio/webm``.
+    """
+    base = (content_type or "").split(";", 1)[0].strip().lower()
+    return base or "audio/webm"
+
+
 def _get_client(api_key: str) -> AsyncSarvamAI:
     """Return a cached AsyncSarvamAI client for the given API key."""
     global _client, _client_key
@@ -145,7 +155,11 @@ async def transcribe_audio(
     try:
         client = _get_client(api_key)
         response = await client.speech_to_text.transcribe(
-            file=(filename or "recording.webm", audio_bytes, content_type or "audio/webm"),
+            file=(
+                filename or "recording.webm",
+                audio_bytes,
+                normalize_audio_content_type(content_type),
+            ),
             model=os.getenv("SARVAM_STT_MODEL", STT_MODEL),
             mode="transcribe",
             language_code=lang_code,

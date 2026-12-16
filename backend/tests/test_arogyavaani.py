@@ -314,6 +314,36 @@ def test_sarvam_stt_request_and_response_mapping(monkeypatch):
     assert kwargs["file"][0] == "recording.webm"
 
 
+def test_sarvam_stt_strips_codec_parameters_from_content_type(monkeypatch):
+    # Chrome MediaRecorder sends "audio/webm;codecs=opus"; Sarvam only allows "audio/webm".
+    monkeypatch.setenv("SARVAM_API_KEY", "test-key")
+    fake = _FakeSDKClient(stt=_FakeSTTResponse("hello", "en-IN"))
+    _patch_sdk_client(monkeypatch, fake)
+
+    result = _run_coro_sync(
+        sarvam_service.transcribe_audio(
+            b"webm-bytes",
+            filename="recording.webm",
+            content_type="audio/webm;codecs=opus",
+            language="en",
+        )
+    )
+    assert result["success"] is True
+    assert result["transcript"] == "hello"
+    file_name, file_bytes, file_content_type = fake.captured["stt"]["file"]
+    assert file_name == "recording.webm"
+    assert file_bytes == b"webm-bytes"
+    assert file_content_type == "audio/webm"
+
+
+def test_normalize_audio_content_type_variants():
+    assert sarvam_service.normalize_audio_content_type("audio/webm;codecs=opus") == "audio/webm"
+    assert sarvam_service.normalize_audio_content_type("AUDIO/WAV; charset=binary") == "audio/wav"
+    assert sarvam_service.normalize_audio_content_type("audio/mp4;codecs=mp4a.40.2") == "audio/mp4"
+    assert sarvam_service.normalize_audio_content_type("") == "audio/webm"
+    assert sarvam_service.normalize_audio_content_type(None) == "audio/webm"
+
+
 def test_sarvam_tts_request_and_response_mapping(monkeypatch):
     monkeypatch.setenv("SARVAM_API_KEY", "test-key")
     monkeypatch.delenv("SARVAM_TTS_MODEL", raising=False)
